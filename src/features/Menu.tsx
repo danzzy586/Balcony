@@ -1,0 +1,746 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import { Screen, useApp } from "../App.tsx";
+import {
+  Button,
+  Header,
+  Icon,
+  IconButton,
+  Notice,
+  Panel,
+  Row,
+  Stepper,
+} from "../ui.tsx";
+import patterns from "../patterns.json";
+import { money } from "../../shared/catalog.ts";
+import type { MenuItem } from "../../shared/catalog.ts";
+import type { ChoiceItem } from "../../shared/types.ts";
+
+export function Favorite({ id, wide = false }: { id: string; wide?: boolean }) {
+  const { state, mutate } = useApp();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const saved = state.favorites.includes(id);
+  async function toggle() {
+    setBusy(true);
+    try {
+      await mutate("/favorites/" + id, "PUT", { saved: !saved });
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div>
+      <button
+        className={
+          "favorite " +
+          (wide ? "button secondary favorite-action " : "icon-button ") +
+          (saved ? "saved" : "")
+        }
+        aria-label={saved ? "Убрать из избранного" : "Добавить в избранное"}
+        aria-pressed={saved}
+        disabled={busy}
+        aria-busy={busy}
+        onClick={toggle}
+      >
+        {wide ? (
+          saved ? (
+            "В избранном"
+          ) : (
+            "Сохранить в избранное"
+          )
+        ) : (
+          <>
+            <Icon name="heart" />
+            <Icon name="heartSaved" />
+          </>
+        )}
+      </button>
+      {error && (
+        <Notice kind="error" retry={toggle}>
+          {error}
+        </Notice>
+      )}
+    </div>
+  );
+}
+export function ItemPhoto({
+  item,
+  large = false,
+}: {
+  item: MenuItem;
+  large?: boolean;
+}) {
+  return item.image ? (
+    <img
+      className={large ? "item-photo" : "dish-thumb"}
+      src={item.image}
+      alt={item.name}
+    />
+  ) : (
+    <div
+      className={"photo-placeholder " + (large ? "large" : "")}
+      role="img"
+      aria-label={"Место для фотографии " + item.name}
+    >
+      {item.kind === "wine" && <Icon name="wine" />}
+      <span>{item.kind === "wine" ? "Фото бутылки" : "Фото блюда"}</span>
+    </div>
+  );
+}
+function CardPattern({
+  kind,
+  index,
+  category,
+}: {
+  category?: string;
+  kind: "wine" | "dish";
+  index: number;
+}) {
+  const sequence =
+    patterns[
+      (category && category in patterns
+        ? category
+        : kind) as keyof typeof patterns
+    ];
+  return (
+    <div className="card-pattern" aria-hidden="true">
+      {sequence[index % sequence.length].map((p, i) => (
+        <img
+          key={i}
+          src={"/assets/" + p.file}
+          alt=""
+          style={{
+            left: p.left,
+            top: "top" in p ? p.top : undefined,
+            bottom: "bottom" in p ? p.bottom : undefined,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+function ItemCard({
+  item,
+  index = 0,
+  category,
+}: {
+  item: MenuItem;
+  index?: number;
+  category?: string;
+}) {
+  return (
+    <article className={"item-card " + item.kind}>
+      <CardPattern kind={item.kind} index={index} category={category} />
+      <Link className="item-main" to={"/menu/" + item.id}>
+        {item.kind === "wine" && <ItemPhoto item={item} />}
+        <div>
+          {item.producer && <small>{item.producer}</small>}
+          <h2>{item.name}</h2>
+          <p className="muted">{item.description}</p>
+          <p className={item.kind === "wine" ? "accent" : ""}>
+            {item.kind === "wine" ? "Бокал " : ""}
+            {money(item.price)}
+          </p>
+        </div>
+      </Link>
+      <div className="card-actions">
+        <Favorite id={item.id} />
+        {item.kind === "dish" && (
+          <Link
+            className="add-button"
+            aria-label={
+              item.available
+                ? "Добавить " + item.name + " в ваш выбор"
+                : "Проверить доступность " + item.name
+            }
+            to={
+              item.available
+                ? "/choices?mode=2&add=" + item.id
+                : "/menu/" + item.id
+            }
+          >
+            <Icon name="plus" />
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+export function MenuPage() {
+  const { state } = useApp();
+  const [params, setParams] = useSearchParams(),
+    loc = useLocation();
+  const tab = params.get("tab") || "food",
+    category = params.get("category") || "Закуски",
+    color = params.get("color") || "Все",
+    query = params.get("q") || "";
+  const favorites = loc.pathname === "/favorites";
+  const searching = loc.pathname === "/search";
+  const nav = useNavigate();
+  const [filter, setFilter] = useState(false);
+  const max = Number(params.get("max") || 100000),
+    onlyAvailable = params.get("available") === "1";
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    next.set(key, value);
+    if (key === "tab")
+      for (const field of ["color", "max", "available", "q"])
+        next.delete(field);
+    setParams(next, { replace: true });
+  }
+  const items = state.catalog.filter(
+    (item) =>
+      (favorites
+        ? state.favorites.includes(item.id)
+        : item.kind === (tab === "wine" ? "wine" : "dish")) &&
+      (favorites ||
+        tab === "wine" ||
+        query.trim() !== "" ||
+        item.categories.includes(category)) &&
+      (color === "Все" || item.color === color) &&
+      (item.name + " " + item.description + " " + (item.producer || ""))
+        .toLocaleLowerCase("ru")
+        .includes(query.toLocaleLowerCase("ru")) &&
+      item.price <= max &&
+      (!onlyAvailable || item.available),
+  );
+  const favoriteEvents = state.events.filter(
+    (e) =>
+      favorites &&
+      state.favorites.includes(e.id) &&
+      (e.title + " " + e.description)
+        .toLocaleLowerCase("ru")
+        .includes(query.toLocaleLowerCase("ru")),
+  );
+  return (
+    <Screen active="wine" nav={!favorites && !searching}>
+      <section className="content">
+        <Header
+          title={
+            favorites
+              ? "Избранное"
+              : searching
+                ? "Поиск по меню"
+                : tab === "wine"
+                  ? "Винная карта"
+                  : "Меню"
+          }
+          back={favorites || searching}
+          action={
+            <IconButton
+              name={tab === "wine" ? "filter" : "search"}
+              label={tab === "wine" ? "Фильтры вина" : "Поиск по меню"}
+              onClick={() =>
+                tab === "wine"
+                  ? setFilter(!filter)
+                  : searching || favorites
+                    ? document.getElementById("catalog-search")?.focus()
+                    : nav("/search")
+              }
+            />
+          }
+        />
+        {!favorites && !searching && (
+          <div className="segment">
+            <button
+              className={tab === "food" ? "selected" : ""}
+              onClick={() => update("tab", "food")}
+            >
+              Кухня
+            </button>
+            <button
+              className={tab === "wine" ? "selected" : ""}
+              onClick={() => update("tab", "wine")}
+            >
+              Винная карта
+            </button>
+          </div>
+        )}
+        {(tab === "wine" || searching || favorites) && (
+          <label className="search-field">
+            <Icon name="search" />
+            <input
+              id="catalog-search"
+              type="search"
+              aria-label="Поиск по названию или региону"
+              placeholder="Поиск по названию или региону"
+              value={query}
+              onChange={(e) => update("q", e.target.value)}
+            />
+          </label>
+        )}
+        {filter && (
+          <Panel>
+            <h2>Фильтры вина</h2>
+            <label className="field">
+              Стоимость бокала до {money(max === 100000 ? 3000 : max)}
+              <input
+                type="range"
+                min="500"
+                max="3000"
+                step="100"
+                value={max === 100000 ? 3000 : max}
+                onChange={(e) => update("max", e.target.value)}
+              />
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={onlyAvailable}
+                onChange={(e) =>
+                  update("available", e.target.checked ? "1" : "0")
+                }
+              />
+              Только доступные
+            </label>
+            <Button onClick={() => setFilter(false)}>Показать вина</Button>
+            <Button
+              variant="text"
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                next.delete("max");
+                next.delete("available");
+                next.set("color", "Все");
+                setParams(next);
+              }}
+            >
+              Сбросить фильтры
+            </Button>
+          </Panel>
+        )}
+        {!favorites && !searching && (
+          <div className="chips">
+            {(tab === "wine"
+              ? ["Все", "Красное", "Белое", "Игристое", "Розовое"]
+              : ["Закуски", "Горячее", "Десерты", "Напитки"]
+            ).map((name) => (
+              <button
+                key={name}
+                className={
+                  "chip " +
+                  ((tab === "wine" ? color : category) === name
+                    ? "selected"
+                    : "")
+                }
+                onClick={() =>
+                  update(tab === "wine" ? "color" : "category", name)
+                }
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        {items.length ? (
+          <div className={"catalog " + (tab === "wine" ? "wine-list" : "")}>
+            {items.map((item, index) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                index={index}
+                category={tab === "wine" ? "wine" : category}
+              />
+            ))}
+          </div>
+        ) : !favoriteEvents.length ? (
+          <Panel>
+            <h2>
+              {favorites ? "Здесь будет ваше избранное" : "Ничего не найдено"}
+            </h2>
+            <p className="muted">
+              {favorites
+                ? "Сохраните блюда и вина с помощью сердца."
+                : "Попробуйте другое название или измените фильтры."}
+            </p>
+            <Link className="button secondary" to="/menu">
+              Открыть меню
+            </Link>
+          </Panel>
+        ) : null}
+        {favoriteEvents.map((e) => (
+          <Panel key={e.id}>
+            <Link to={"/events/" + e.id}>
+              <img className="event-strip" src={e.image} alt={e.title} />
+              <h2>{e.title}</h2>
+            </Link>
+            <Favorite id={e.id} />
+          </Panel>
+        ))}
+        <h2>Ваш выбор</h2>
+        <Link className="list-row" to="/choices?mode=1">
+          На одного<small>Личная подборка блюд и вина</small>
+        </Link>
+        <Link className="list-row" to="/choices?mode=2">
+          На двоих<small>Ваша сохранённая подборка</small>
+        </Link>
+      </section>
+    </Screen>
+  );
+}
+export function ItemDetails() {
+  const { state } = useApp(),
+    { id } = useParams();
+  const item = state.catalog.find((i) => i.id === id);
+  const [serving, setServing] = useState<"glass" | "bottle">("glass"),
+    [message, setMessage] = useState("");
+  if (!item)
+    return (
+      <Screen active="wine" nav={false}>
+        <section className="content">
+          <Header title="Позиция не найдена" />
+          <Link to="/menu">Открыть меню</Link>
+        </section>
+      </Screen>
+    );
+  if (!item.available)
+    return (
+      <Screen nav={false}>
+        <section className="content">
+          <Header title="Блюдо недоступно" />
+          <h2>{item.name}</h2>
+          <Notice>
+            Сейчас это блюдо временно не подаётся. Выберите другую позицию.
+          </Notice>
+          <Link className="button primary" to="/menu">
+            Вернуться в меню
+          </Link>
+          <Link className="button secondary" to="/chat">
+            Уточнить у администратора
+          </Link>
+        </section>
+      </Screen>
+    );
+  async function share() {
+    try {
+      if (navigator.share)
+        await navigator.share({
+          title: item!.name,
+          text: "Винная коллекция BALCONY",
+          url: location.href,
+        });
+      else {
+        await navigator.clipboard.writeText(location.href);
+        setMessage("Ссылка скопирована.");
+      }
+    } catch {
+      setMessage("Ссылку можно скопировать из адресной строки браузера.");
+    }
+  }
+  return (
+    <Screen active="wine" nav={false}>
+      <section className="content">
+        <Header
+          title=""
+          glass
+          action={
+            <div className="inline-actions">
+              <Favorite id={item.id} />
+              <IconButton name="share" label="Поделиться" onClick={share} />
+            </div>
+          }
+        />
+        <ItemPhoto item={item} large />
+        {item.producer && <p className="caption">{item.producer}</p>}
+        <h1 className="title-large">{item.name}</h1>
+        <p className="muted">{item.description}</p>
+        {message && <Notice>{message}</Notice>}
+        <Panel>
+          {item.kind === "wine" ? (
+            <>
+              <div className="detail-pair">
+                <span>Тип</span>
+                <span>{item.color}, сухое</span>
+              </div>
+              <div className="detail-pair">
+                <span>Регион</span>
+                <span>{item.producer?.split(" · ")[1]}</span>
+              </div>
+              <div className="detail-pair">
+                <span>Подача</span>
+                <span>{item.color === "Красное" ? "16–18 °C" : "8–12 °C"}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2>Состав и аллергены</h2>
+              <p className="muted">{item.allergens}</p>
+              <h2>Сочетание с вином</h2>
+              <Link to="/menu/wine-1">Саперави · Кахетия</Link>
+            </>
+          )}
+        </Panel>
+        {item.kind === "wine" && (
+          <>
+            <h2>Что заказать к вину</h2>
+            <div className="chips">
+              <Link className="chip" to="/menu/dish-4">
+                Рибай на углях
+              </Link>
+              <Link className="chip" to="/menu/dish-2">
+                Сыры региона
+              </Link>
+            </div>
+            <div
+              className={
+                "serving-selector " + (serving === "bottle" ? "bottle" : "")
+              }
+            >
+              <button
+                aria-pressed={serving === "glass"}
+                onClick={() => setServing("glass")}
+              >
+                <span>Бокал · 150 мл</span>
+                <strong>{money(item.price)}</strong>
+              </button>
+              <button
+                aria-pressed={serving === "bottle"}
+                onClick={() => setServing("bottle")}
+              >
+                <span>Бутылка · 750 мл</span>
+                <strong>{money(item.bottlePrice!)}</strong>
+              </button>
+            </div>
+            <Link className="button primary" to="/booking">
+              Забронировать стол к вину
+            </Link>
+          </>
+        )}
+        <Link
+          className="button secondary"
+          to={
+            "/choices?mode=2&add=" +
+            item.id +
+            "&serving=" +
+            (item.kind === "wine" ? serving : "portion")
+          }
+        >
+          Добавить в мой выбор
+        </Link>
+        {item.kind === "dish" && <Favorite id={item.id} wide />}
+      </section>
+    </Screen>
+  );
+}
+export function Choices() {
+  const { state, mutate } = useApp();
+  const [params, setParams] = useSearchParams();
+  const mode = params.get("mode") === "1" ? "1" : "2";
+  const editing = params.has("edit") || params.has("add");
+  const [items, setItems] = useState<ChoiceItem[]>(state.choices[mode].items),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [saved, setSaved] = useState(false);
+  const nav = useNavigate();
+  const added = useRef("");
+  useEffect(() => {
+    setItems(state.choices[mode].items);
+    setSaved(false);
+  }, [mode]);
+  useEffect(() => {
+    const id = params.get("add");
+    if (!id || added.current === id) return;
+    added.current = id;
+    const item = state.catalog.find((i) => i.id === id);
+    if (!item) return;
+    setItems((old) =>
+      old.some((i) => i.itemId === id)
+        ? old
+        : [
+            ...old,
+            {
+              itemId: id,
+              quantity: 1,
+              serving:
+                item.kind === "wine"
+                  ? params.get("serving") === "bottle"
+                    ? "bottle"
+                    : "glass"
+                  : "portion",
+            },
+          ],
+    );
+  }, [params]);
+  const total = items.reduce((sum, entry) => {
+    const item = state.catalog.find((i) => i.id === entry.itemId)!;
+    return (
+      sum +
+      (entry.serving === "bottle" ? item.bottlePrice! : item.price) *
+        entry.quantity
+    );
+  }, 0);
+  async function save() {
+    setBusy(true);
+    try {
+      await mutate("/choices/" + mode, "PUT", { items });
+      setSaved(true);
+      setError("");
+      setParams({ mode }, { replace: true });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Screen active="wine" nav={false}>
+      <section className="content">
+        <Header title={editing ? "Редактировать выбор" : "Ваш выбор"} />
+        <div className="segment">
+          {["1", "2"].map((value) => (
+            <button
+              className={mode === value ? "selected" : ""}
+              key={value}
+              onClick={() => {
+                if (
+                  JSON.stringify(items) !==
+                  JSON.stringify(state.choices[mode].items)
+                ) {
+                  setError("Сохраните изменения перед переключением подборки.");
+                  return;
+                }
+                setParams({ mode: value });
+              }}
+            >
+              {value === "1" ? "На одного" : "На двоих"}
+            </button>
+          ))}
+        </div>
+        <p className="muted">
+          Сохраняйте блюда и вина, к которым хотите вернуться.
+        </p>
+        {items.map((entry) => {
+          const item = state.catalog.find((i) => i.id === entry.itemId)!;
+          return !editing ? (
+            <Row
+              key={entry.itemId}
+              title={
+                item.name +
+                (entry.serving === "bottle"
+                  ? " · бутылка 750 мл"
+                  : " × " + entry.quantity)
+              }
+              detail={money(
+                (entry.serving === "bottle" ? item.bottlePrice! : item.price) *
+                  entry.quantity,
+              )}
+              to={"/menu/" + item.id}
+            />
+          ) : (
+            <Panel key={entry.itemId}>
+              <Link to={"/menu/" + item.id}>
+                <h2>{item.name}</h2>
+                <p className="accent">
+                  {money(
+                    (entry.serving === "bottle"
+                      ? item.bottlePrice!
+                      : item.price) * entry.quantity,
+                  )}
+                </p>
+              </Link>
+              <Stepper
+                label={
+                  item.kind === "wine"
+                    ? "Количество порций вина"
+                    : "Количество порций"
+                }
+                value={entry.quantity}
+                max={6}
+                onChange={(quantity) => {
+                  setItems(
+                    items.map((i) =>
+                      i.itemId === entry.itemId ? { ...i, quantity } : i,
+                    ),
+                  );
+                  setSaved(false);
+                }}
+              />
+              {item.kind === "wine" && (
+                <div className="chips">
+                  {(["glass", "bottle"] as const).map((s) => (
+                    <button
+                      className={
+                        "chip " + (entry.serving === s ? "selected" : "")
+                      }
+                      key={s}
+                      onClick={() => {
+                        setItems(
+                          items.map((i) =>
+                            i.itemId === entry.itemId
+                              ? { ...i, serving: s }
+                              : i,
+                          ),
+                        );
+                        setSaved(false);
+                      }}
+                    >
+                      {s === "glass" ? "Бокал 150 мл" : "Бутылка 750 мл"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Button
+                variant="text"
+                onClick={() => {
+                  setItems(items.filter((i) => i.itemId !== entry.itemId));
+                  setSaved(false);
+                }}
+              >
+                Убрать из подборки
+              </Button>
+            </Panel>
+          );
+        })}
+        {!items.length && <Notice>Добавьте блюда или вина из меню.</Notice>}
+        <h2 aria-live="polite">Стоимость подборки · {money(total)}</h2>
+        {error && (
+          <Notice kind="error" retry={save}>
+            {error}
+          </Notice>
+        )}
+        {saved && <Notice>Ваш выбор сохранён.</Notice>}
+        <div className="flow-actions">
+          {editing ? (
+            <>
+              <Button disabled={busy} onClick={save}>
+                {busy ? "Сохраняем…" : "Сохранить выбор"}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setItems(state.choices[mode].items);
+                  setParams({ mode });
+                  setSaved(false);
+                  setError("");
+                }}
+              >
+                Отменить изменения
+              </Button>
+              <Link className="button text" to="/menu">
+                Добавить блюдо или вино
+              </Link>
+            </>
+          ) : (
+            <>
+              <Button onClick={() => setParams({ mode, edit: "1" })}>
+                Редактировать выбор
+              </Button>
+              <Button variant="secondary" onClick={() => nav("/menu")}>
+                Вернуться в меню
+              </Button>
+            </>
+          )}
+        </div>
+      </section>
+    </Screen>
+  );
+}

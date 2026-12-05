@@ -1,0 +1,122 @@
+{
+  "checkedAt": "2026-12-05",
+  "tools": [
+    {
+      "order": 1,
+      "url": "https://github.com/obra/superpowers",
+      "revision": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "status": "installed",
+      "kind": "plugin",
+      "installedVersion": "7.0.2",
+      "note": "Установлен native plugin Codex. Hooks в текущем чате не запускались."
+    },
+    {
+      "order": 2,
+      "url": "https://github.com/mattpocock/skills",
+      "revision": "72188b29f453b07d5759c56e303e1542cb1cea92",
+      "status": "installed",
+      "kind": "plugin",
+      "installedVersion": "1.3.2",
+      "note": "Установлен native plugin Codex; 27 навыков."
+    },
+    {
+      "order": 3,
+      "url": "https://github.com/affaan-m/ecc",
+      "revision": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "status": "installed",
+      "kind": "plugin",
+      "installedVersion": "2.2.3",
+      "note": "Установлен native plugin Codex. Доверие hooks остаётся в настройках Codex. Дополнительный chrome-devtools MCP не использовался."
+    },
+    {
+      "order": 4,
+      "url": "https://github.com/multica-ai/andrej-karpathy-skills",
+      "revision": "2c606141936f1eeef17fa3043a72095b4765b9c2",
+      "status": "installed",
+      "kind": "skill",
+      "installedVersion": "2c606141936f",
+      "note": "Установлен karpathy-guidelines через штатный skill-installer."
+    },
+    {
+      "order": 5,
+      "url": "https://github.com/dietrichgebert/ponytail",
+      "revision": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "status": "installed",
+      "kind": "plugin",
+      "installedVersion": "5.3.3",
+      "note": "Установлен native plugin Codex. Локальные lifecycle hooks не запускались."
+    },
+    {
+      "order": 6,
+      "url": "https://github.com/addyosmani/agent-skills",
+      "revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "status": "installed",
+      "kind": "plugin",
+      "installedVersion": "0.6.19",
+      "note": "Установлен native plugin Codex из локального официального клона."
+    },
+    {
+      "order": 7,
+      "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+      "revision": "6bebbb93e759b849b259e86804f1b281aacd3ddc",
+      "status": "installed",
+      "kind": "CLI + skill",
+      "installedVersion": "2.15.0",
+      "note": "Установлен ui-ux-pro-max-cli, выполнен uipro init --ai codex --global --offline. Версия опубликованного CLI отличается от package.json клона (2.5.0)."
+    },
+    {
+      "order": 8,
+      "url": "https://github.com/leonxlnx/taste-skill",
+      "revision": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "status": "installed",
+      "kind": "skill",
+      "installedVersion": "2.5.1",
+      "note": "Выполнен авторский install.sh --codex; навык связан с зафиксированным клоном."
+    },
+    {
+      "order": 9,
+      "url": "https://github.com/pbakaus/impeccable",
+      "revision": "c709980c8075c30e8b70c964dc52f85d98ba9198",
+      "status": "installed",
+      "kind": "skill",
+      "installedVersion": "4.13.1",
+      "note": "Выполнена предусмотренная README ручная установка .agents/skills/impeccable. Hooks и телеметрия не включались."
+    },
+    {
+      "order": 10,
+      "url": "https://github.com/nutlope/hallmark",
+      "revision": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "status": "installed",
+      "kind": "skill + local lint",
+      "installedVersion": "2.0.0",
+      "note": "Выполнен авторский install.mjs --codex. Запущен только локальный статический sloplint; рекомендации с водяным знаком и изменением авторского стиля отклонены."
+    },
+    {
+      "order": 11,
+      "url": "https://github.com/cloudflare/security-audit-skill",
+      "revision": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
+      "status": "installed",
+      "kind": "skill",
+      "installedVersion": "c1c8a8c14710",
+      "note": "Установлен security-audit через skill-installer. Полный многопоточный аудит не запускался: среда не разрешила делегирование. Использованы проверки доступа и рекомендации OWASP."
+    },
+    {
+      "order": 12,
+      "url": "https://github.com/alibaba/open-code-review",
+      "revision": "22cfc246eec3436e19716c3f2af8a3d7a4bbbf38",
+      "status": "installed",
+      "kind": "CLI",
+      "installedVersion": "1.14.9",
+      "note": "Установлен @alibaba-group/open-code-review; проверенный postinstall использовал платформенный пакет ocr-darwin-arm64. ocr version выполнен. Внешний провайдер не настроен, исходники сторонней модели не передавались."
+    },
+    {
+      "order": 13,
+      "url": "https://github.com/callstack/agent-device",
+      "revision": "3e310e2f257950dccfcaf7d1b72b7e458585e385",
+      "status": "installed",
+      "kind": "CLI",
+      "installedVersion": "0.21.46",
+      "note": "Установлен agent-device, проверены --help и --version. В клоне 0.21.47-dev; CLI взят из опубликованного релиза. iOS Simulator / Android SDK отсутствуют; управление браузером выполняется через CUA."
+    }
+  ]
+}

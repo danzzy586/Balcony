@@ -1,0 +1,434 @@
+{
+  "wine": [
+    [
+      {
+        "file": "80595.svg",
+        "left": -120.0,
+        "top": -157.0
+      },
+      {
+        "file": "d42a0.svg",
+        "left": 150.0,
+        "bottom": -162.0
+      }
+    ],
+    [
+      {
+        "file": "d42a0.svg",
+        "left": 150.0,
+        "top": -162.0
+      },
+      {
+        "file": "cc7e9.svg",
+        "left": -55.0,
+        "bottom": -157.0
+      }
+    ],
+    [
+      {
+        "file": "cc7e9.svg",
+        "left": -55.0,
+        "top": -157.0
+      },
+      {
+        "file": "eafa0.svg",
+        "left": 130.0,
+        "bottom": -172.0
+      }
+    ],
+    [
+      {
+        "file": "eafa0.svg",
+        "left": 130.0,
+        "top": -172.0
+      },
+      {
+        "file": "f7cc1.svg",
+        "left": -70.0,
+        "bottom": -152.0
+      }
+    ],
+    [
+      {
+        "file": "f7cc1.svg",
+        "left": -70.0,
+        "top": -152.0
+      },
+      {
+        "file": "1453b.svg",
+        "left": 155.0,
+        "bottom": -167.0
+      }
+    ]
+  ],
+  "dish": [
+    [
+      {
+        "file": "60f0b.svg",
+        "left": -85.0,
+        "top": -157.0
+      },
+      {
+        "file": "1453b.svg",
+        "left": 145.0,
+        "bottom": -167.0
+      }
+    ],
+    [
+      {
+        "file": "1453b.svg",
+        "left": 145.0,
+        "top": -167.0
+      },
+      {
+        "file": "f5c17.svg",
+        "left": -118.0,
+        "bottom": -162.0
+      }
+    ],
+    [
+      {
+        "file": "f5c17.svg",
+        "left": -118.0,
+        "top": -162.0
+      },
+      {
+        "file": "f7cc1.svg",
+        "left": 150.0,
+        "bottom": -152.0
+      }
+    ],
+    [
+      {
+        "file": "f7cc1.svg",
+        "left": 150.0,
+        "top": -152.0
+      },
+      {
+        "file": "cc7e9.svg",
+        "left": -75.0,
+        "bottom": -157.0
+      }
+    ],
+    [
+      {
+        "file": "cc7e9.svg",
+        "left": -75.0,
+        "top": -157.0
+      },
+      {
+        "file": "43b60.svg",
+        "left": 145.0,
+        "bottom": -167.0
+      }
+    ],
+    [
+      {
+        "file": "43b60.svg",
+        "left": 145.0,
+        "top": -167.0
+      },
+      {
+        "file": "d42a0.svg",
+        "left": -80.0,
+        "bottom": -162.0
+      }
+    ]
+  ],
+  "Горячее": [
+    [
+      {
+        "file": "80595.svg",
+        "left": 160.0,
+        "top": -157.0
+      },
+      {
+        "file": "1f863.svg",
+        "left": -110.0,
+        "bottom": -172.0
+      }
+    ],
+    [
+      {
+        "file": "1f863.svg",
+        "left": -110.0,
+        "top": -172.0
+      },
+      {
+        "file": "60f0b.svg",
+        "left": 155.0,
+        "bottom": -157.0
+      }
+    ],
+    [
+      {
+        "file": "60f0b.svg",
+        "left": 155.0,
+        "top": -157.0
+      },
+      {
+        "file": "c5ab7.svg",
+        "left": -70.0,
+        "bottom": -162.0
+      }
+    ],
+    [
+      {
+        "file": "c5ab7.svg",
+        "left": -70.0,
+        "top": -162.0
+      },
+      {
+        "file": "43b60.svg",
+        "left": 145.0,
+        "bottom": -167.0
+      }
+    ],
+    [
+      {
+        "file": "43b60.svg",
+        "left": 145.0,
+        "top": -167.0
+      },
+      {
+        "file": "d42a0.svg",
+        "left": -110.0,
+        "bottom": -162.0
+      }
+    ],
+    [
+      {
+        "file": "d42a0.svg",
+        "left": -110.0,
+        "top": -162.0
+      },
+      {
+        "file": "50162.svg",
+        "left": 115.0,
+        "bottom": -177.0
+      }
+    ]
+  ],
+  "Десерты": [
+    [
+      {
+        "file": "e1b33.svg",
+        "left": -105.0,
+        "top": -147.0
+      },
+      {
+        "file": "d42a0.svg",
+        "left": 145.0,
+        "bottom": -162.0
+      }
+    ],
+    [
+      {
+        "file": "d42a0.svg",
+        "left": 145.0,
+        "top": -162.0
+      },
+      {
+        "file": "d294e.svg",
+        "left": -80.0,
+        "bottom": -152.0
+      }
+    ],
+    [
+      {
+        "file": "d294e.svg",
+        "left": -80.0,
+        "top": -152.0
+      },
+      {
+        "file": "39a19.svg",
+        "left": 125.0,
+        "bottom": -172.0
+      }
+    ],
+    [
+      {
+        "file": "39a19.svg",
+        "left": 125.0,
+        "top": -172.0
+      },
+      {
+        "file": "cc7e9.svg",
+        "left": -85.0,
+        "bottom": -157.0
+      }
+    ],
+    [
+      {
+        "file": "cc7e9.svg",
+        "left": -85.0,
+        "top": -157.0
+      },
+      {
+        "file": "f7cc1.svg",
+        "left": 150.0,
+        "bottom": -152.0
+      }
+    ],
+    [
+      {
+        "file": "f7cc1.svg",
+        "left": 150.0,
+        "top": -152.0
+      },
+      {
+        "file": "80595.svg",
+        "left": -95.0,
+        "bottom": -157.0
+      }
+    ]
+  ],
+  "Напитки": [
+    [
+      {
+        "file": "02afe.svg",
+        "left": 175.0,
+        "top": -147.0
+      },
+      {
+        "file": "eafa0.svg",
+        "left": -105.0,
+        "bottom": -172.0
+      }
+    ],
+    [
+      {
+        "file": "eafa0.svg",
+        "left": -105.0,
+        "top": -172.0
+      },
+      {
+        "file": "c2cee.svg",
+        "left": 145.0,
+        "bottom": -152.0
+      }
+    ],
+    [
+      {
+        "file": "c2cee.svg",
+        "left": 145.0,
+        "top": -152.0
+      },
+      {
+        "file": "f5c17.svg",
+        "left": -85.0,
+        "bottom": -162.0
+      }
+    ],
+    [
+      {
+        "file": "f5c17.svg",
+        "left": -85.0,
+        "top": -162.0
+      },
+      {
+        "file": "60f0b.svg",
+        "left": 155.0,
+        "bottom": -157.0
+      }
+    ],
+    [
+      {
+        "file": "60f0b.svg",
+        "left": 155.0,
+        "top": -157.0
+      },
+      {
+        "file": "43b60.svg",
+        "left": -110.0,
+        "bottom": -167.0
+      }
+    ],
+    [
+      {
+        "file": "43b60.svg",
+        "left": -110.0,
+        "top": -167.0
+      },
+      {
+        "file": "c2cee.svg",
+        "left": 150.0,
+        "bottom": -152.0
+      }
+    ]
+  ],
+  "Закуски": [
+    [
+      {
+        "file": "60f0b.svg",
+        "left": -85.0,
+        "top": -157.0
+      },
+      {
+        "file": "1453b.svg",
+        "left": 145.0,
+        "bottom": -167.0
+      }
+    ],
+    [
+      {
+        "file": "1453b.svg",
+        "left": 145.0,
+        "top": -167.0
+      },
+      {
+        "file": "f5c17.svg",
+        "left": -118.0,
+        "bottom": -162.0
+      }
+    ],
+    [
+      {
+        "file": "f5c17.svg",
+        "left": -118.0,
+        "top": -162.0
+      },
+      {
+        "file": "f7cc1.svg",
+        "left": 150.0,
+        "bottom": -152.0
+      }
+    ],
+    [
+      {
+        "file": "f7cc1.svg",
+        "left": 150.0,
+        "top": -152.0
+      },
+      {
+        "file": "cc7e9.svg",
+        "left": -75.0,
+        "bottom": -157.0
+      }
+    ],
+    [
+      {
+        "file": "cc7e9.svg",
+        "left": -75.0,
+        "top": -157.0
+      },
+      {
+        "file": "43b60.svg",
+        "left": 145.0,
+        "bottom": -167.0
+      }
+    ],
+    [
+      {
+        "file": "43b60.svg",
+        "left": 145.0,
+        "top": -167.0
+      },
+      {
+        "file": "d42a0.svg",
+        "left": -80.0,
+        "bottom": -162.0
+      }
+    ]
+  ]
+}
