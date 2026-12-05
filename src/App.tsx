@@ -45,6 +45,7 @@ import { loadState, request, RequestError } from "./api.ts";
 import {
   Button,
   Header,
+  Icon,
   Nav,
   Notice,
   Panel,
@@ -220,11 +221,12 @@ function Home() {
           </p>
         )}
       </section>
-      <section className="home-section">
+      <section className="home-section home-events">
         <div className="section-title">
           <h2>Ближайшие события</h2>
-          <Link className="accent caption" to="/events">
+          <Link className="home-events-all" to="/events">
             Вся афиша
+            <Icon name="chevron" />
           </Link>
         </div>
         {tasting ? (
@@ -234,7 +236,7 @@ function Home() {
               src={tasting.image}
               alt={tasting.title}
             />
-            <p className="accent">
+            <p className="home-event-caption">
               {tasting.title} · {dateLabel(tasting.date)}, {tasting.time}
             </p>
           </Link>

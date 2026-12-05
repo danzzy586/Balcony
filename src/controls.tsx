@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { MotionLink, useMotionNavigate } from "./motion.tsx";
 import { Icon } from "./ui.tsx";
-import { UNDO_DURATION_MS } from "./interaction.ts";
+import { choiceSwipe, UNDO_DURATION_MS } from "./interaction.ts";
 import { money } from "../shared/catalog.ts";
 
 export function Disclosure({
@@ -105,13 +105,25 @@ export function ChoiceLink({
   const start = useRef<{ x: number; y: number; width: number } | null>(null);
   const suppressClick = useRef(false),
     committing = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [progress, setProgress] = useState(0),
-    [completing, setCompleting] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const link = useRef<HTMLAnchorElement>(null);
+  const [distance, setDistance] = useState(0),
+    [completing, setCompleting] = useState(false),
+    [cover, setCover] = useState(false);
   const [size, setSize] = useState({ width: 358, height: 168 });
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setSize({
+        width: entry.target.clientWidth,
+        height: entry.target.clientHeight,
+      });
+    });
+    observer.observe(link.current!);
+    return () => observer.disconnect();
+  }, []);
   useEffect(
     () => () => {
-      if (timer.current) clearTimeout(timer.current);
+      timers.current.forEach(clearTimeout);
     },
     [],
   );
@@ -119,9 +131,21 @@ export function ChoiceLink({
     if (committing.current) return;
     committing.current = true;
     setCompleting(true);
-    setProgress(1);
-    timer.current = setTimeout(() => navigate(to), 200);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      navigate(to);
+      return;
+    }
+    setDistance(size.width * 0.6);
+    timers.current.push(setTimeout(() => setCover(true), 140));
+    timers.current.push(setTimeout(() => navigate(to), 340));
   }
+  const pull = choiceSwipe(size.width, distance, 0).pull;
+  const radius = cover ? Math.hypot(size.width, size.height) : size.height / 2;
+  const cx = size.width - pull,
+    cy = size.height / 2;
+  const circle = `M ${cx - radius} ${cy} a ${radius} ${radius} 0 1 0 ${radius * 2} 0 a ${radius} ${radius} 0 1 0 ${-radius * 2} 0 Z`;
+  // The circle keeps its radius; only the trailing neck bends and narrows.
+  const neck = `M ${size.width} 0 C ${size.width - pull * 0.15} 0 ${cx + radius * 0.85} ${cy - radius * 0.5} ${cx + radius * 0.6} ${cy - radius * 0.8} Q ${cx + radius * 0.2} ${cy} ${cx + radius * 0.6} ${cy + radius * 0.8} C ${cx + radius * 0.85} ${cy + radius * 0.5} ${size.width - pull * 0.15} ${size.height} ${size.width} ${size.height} Z`;
   const copy = (
     <>
       <span className="choice-link-tag">Ваш выбор</span>
@@ -131,21 +155,24 @@ export function ChoiceLink({
   );
   return (
     <MotionLink
+      ref={link}
       to={to}
       className={
         "choice-link " +
-        (progress && !completing ? "is-dragging " : "") +
+        (distance && !completing ? "is-dragging " : "") +
         (completing ? "is-completing" : "")
       }
       style={
         {
-          "--swipe-radius-x": progress
-            ? `${88 + (size.width * 1.5 - 88) * progress}px`
-            : "88px",
-          "--swipe-radius-y": progress
-            ? `${size.height * (0.5 + progress * 0.5)}px`
-            : "50%",
-          "--swipe-distance": `${progress * 20}px`,
+          "--choice-clip": `path("${circle} ${neck}")`,
+          "--swipe-distance": `${Math.min(1, distance / (size.width * 0.6)) * 16}px`,
+          "--drop-x": `${cx - size.height / 2 - 18}px`,
+          "--drop-y": `${cy - 10}px`,
+          "--drop-scale": Math.max(
+            0,
+            Math.min(1, (distance / size.width - 0.5) / 0.1),
+          ),
+          "--drop-flight": `${-size.width * 0.4}px`,
         } as CSSProperties
       }
       onPointerDown={(event) => {
@@ -166,12 +193,7 @@ export function ChoiceLink({
           y = Math.abs(start.current.y - event.clientY);
         if (x > 10 && x > y * 1.3) {
           event.currentTarget.setPointerCapture(event.pointerId);
-          setProgress(
-            Math.min(
-              1,
-              x / Math.max(56, Math.min(140, start.current.width * 0.38)),
-            ),
-          );
+          setDistance(x);
         }
       }}
       onPointerUp={(event) => {
@@ -182,13 +204,13 @@ export function ChoiceLink({
         if (Math.max(Math.abs(dx), dy) > 10) {
           event.preventDefault();
           suppressClick.current = true;
-          if (dx >= 56 && dx > dy * 1.3) activate();
-          else if (!committing.current) setProgress(0);
-        } else if (!committing.current) setProgress(0);
+          if (origin && choiceSwipe(origin.width, dx, dy).complete) activate();
+          else if (!committing.current) setDistance(0);
+        } else if (!committing.current) setDistance(0);
       }}
       onPointerCancel={() => {
         start.current = null;
-        if (!committing.current) setProgress(0);
+        if (!committing.current) setDistance(0);
       }}
       onClick={(event) => {
         if (suppressClick.current) {
@@ -212,6 +234,7 @@ export function ChoiceLink({
     >
       <span className="choice-link-copy">{copy}</span>
       <span className="choice-link-fill" aria-hidden="true" />
+      <span className="choice-link-droplet" aria-hidden="true" />
       <span
         className="choice-link-copy choice-link-copy-ink"
         aria-hidden="true"
@@ -255,14 +278,111 @@ export function UndoToast({
     Math.max(0, Math.min(UNDO_DURATION_MS, expiresAt - Date.now())),
   );
   useLayoutEffect(() => {
+    const el = box.current!;
+    const shell = el.closest<HTMLElement>(".app-shell")!;
+    const scroll = el.closest<HTMLElement>(".screen-scroll")!;
+    const content = scroll.querySelector<HTMLElement>(".choice-content")!;
+    let lifted: HTMLElement | null = null;
+    const lift = (block: HTMLElement | null) => {
+      if (lifted !== block) {
+        lifted?.style.removeProperty("margin-top");
+        lifted = block;
+      }
+      lifted?.style.setProperty("margin-top", `${el.clientHeight + 12}px`);
+      content.classList.toggle("has-block-toast", Boolean(lifted));
+    };
     const update = () => {
-      const el = box.current;
-      if (el) setSize({ width: el.clientWidth, height: el.clientHeight });
+      setSize((current) =>
+        current.width === el.clientWidth && current.height === el.clientHeight
+          ? current
+          : { width: el.clientWidth, height: el.clientHeight },
+      );
+      content.style.setProperty("--undo-space", `${el.clientHeight + 12}px`);
+      const bounds = shell.getBoundingClientRect();
+      const viewport = scroll.getBoundingClientRect();
+      const buttons = Array.from(
+        content.querySelectorAll(".flow-actions > .button"),
+      );
+      const visibleButton = buttons.find((button) => {
+        const r = button.getBoundingClientRect();
+        return r.bottom > viewport.top && r.top < viewport.bottom - 12;
+      });
+      const footer = (visibleButton || buttons[0]).getBoundingClientRect();
+      let anchor = viewport.bottom - 16;
+      let docked = false;
+      let dockedTop = false;
+      if (footer.top < viewport.bottom - 12 && footer.bottom > viewport.top) {
+        lift(null);
+        anchor = footer.top - 12;
+        if (anchor - el.clientHeight < viewport.top + 12) {
+          docked = true;
+          dockedTop = true;
+        }
+      } else {
+        const cards = Array.from(
+          content.querySelectorAll<HTMLElement>(":scope > .choice-item"),
+        );
+        const bottomCard = cards.findLast((card) => {
+          const r = card.getBoundingClientRect();
+          const top = r.top - (card === lifted ? el.clientHeight + 12 : 0);
+          return (
+            top >= viewport.top + el.clientHeight + 24 &&
+            top < viewport.bottom - 12 &&
+            top + el.clientHeight <= bounds.bottom - 16 &&
+            r.bottom > viewport.top + viewport.height / 2
+          );
+        });
+        const blocks = bottomCard
+          ? [bottomCard]
+          : content.querySelectorAll<HTMLElement>(
+              ":scope > .choice-total, :scope > .notice",
+            );
+        let next: HTMLElement | null = null;
+        for (const block of blocks) {
+          const rect = block.getBoundingClientRect();
+          const top = rect.top - (block === lifted ? el.clientHeight + 12 : 0);
+          if (
+            top >= viewport.top + el.clientHeight + 24 &&
+            top < viewport.bottom - 12 &&
+            top + el.clientHeight <= bounds.bottom - 16
+          )
+            next = block;
+        }
+        lift(next);
+        if (next) anchor = next.getBoundingClientRect().top - 12;
+        else docked = true;
+      }
+      shell.classList.toggle("toast-docked", docked);
+      shell.classList.toggle("toast-docked-top", dockedTop);
+      shell.style.setProperty(
+        "--toast-dock-space",
+        `${el.clientHeight + 32}px`,
+      );
+      if (docked) {
+        el.style.bottom = dockedTop
+          ? "auto"
+          : "calc(16px + env(safe-area-inset-bottom))";
+        return;
+      }
+      const top = Math.max(viewport.top + 12, anchor - el.clientHeight);
+      el.style.bottom = `${Math.max(16, bounds.bottom - top - el.clientHeight)}px`;
     };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(box.current!);
-    return () => observer.disconnect();
+    observer.observe(el);
+    observer.observe(content);
+    observer.observe(shell);
+    observer.observe(scroll);
+    scroll.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      scroll.removeEventListener("scroll", update);
+      lift(null);
+      shell.classList.remove("toast-docked");
+      shell.classList.remove("toast-docked-top");
+      shell.style.removeProperty("--toast-dock-space");
+      content.style.removeProperty("--undo-space");
+    };
   }, []);
   useEffect(() => {
     const timer = setTimeout(

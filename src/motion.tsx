@@ -7,7 +7,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   Link,
   useLocation,
@@ -204,7 +204,10 @@ export function useMotionNavigate() {
     [navigate, prepare],
   );
 }
-export function MotionLink({ onClick, ...props }: LinkProps) {
+export function MotionLink({
+  onClick,
+  ...props
+}: LinkProps & { ref?: Ref<HTMLAnchorElement> }) {
   const prepare = useContext(MotionContext);
   return (
     <Link

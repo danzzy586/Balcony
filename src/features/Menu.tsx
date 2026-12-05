@@ -6,7 +6,8 @@ import {
   ServingSelector,
   UndoToast,
 } from "../controls.tsx";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
   MotionLink as Link,
@@ -182,6 +183,26 @@ function ItemCard({
     </article>
   );
 }
+function FavoriteEntry({
+  id,
+  saved,
+  children,
+}: {
+  id: string;
+  saved: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-favorite-id={id}
+      className={"favorite-entry " + (saved ? "" : "is-leaving")}
+      inert={!saved}
+      aria-hidden={!saved || undefined}
+    >
+      <div>{children}</div>
+    </div>
+  );
+}
 export function MenuPage() {
   const { state } = useApp();
   const [params, setParams] = useSearchParams(),
@@ -194,6 +215,47 @@ export function MenuPage() {
   const searching = loc.pathname === "/search";
   const nav = useNavigate();
   const [filter, setFilter] = useState(false);
+  const [visibleFavorites, setVisibleFavorites] = useState(state.favorites);
+  const exitTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useLayoutEffect(() => {
+    if (!favorites) {
+      exitTimers.current.forEach(clearTimeout);
+      exitTimers.current.clear();
+      setVisibleFavorites(state.favorites);
+      return;
+    }
+    for (const id of state.favorites) {
+      clearTimeout(exitTimers.current.get(id));
+      exitTimers.current.delete(id);
+    }
+    setVisibleFavorites((current) => [
+      ...new Set([...current, ...state.favorites]),
+    ]);
+    for (const id of visibleFavorites) {
+      if (state.favorites.includes(id) || exitTimers.current.has(id)) continue;
+      const row = document.querySelector<HTMLElement>(
+        `[data-favorite-id="${id}"]`,
+      );
+      if (row?.contains(document.activeElement))
+        document
+          .getElementById("catalog-search")
+          ?.focus({ preventScroll: true });
+      exitTimers.current.set(
+        id,
+        setTimeout(
+          () => {
+            setVisibleFavorites((current) =>
+              current.filter((entry) => entry !== id),
+            );
+            exitTimers.current.delete(id);
+          },
+          matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 240,
+        ),
+      );
+    }
+  }, [state.favorites, favorites]);
+  useEffect(() => () => exitTimers.current.forEach(clearTimeout), []);
+  const favoriteIds = favorites ? visibleFavorites : state.favorites;
   const max = Number(params.get("max") || 100000),
     onlyAvailable = params.get("available") === "1";
   function update(key: string, value: string) {
@@ -207,7 +269,7 @@ export function MenuPage() {
   const items = state.catalog.filter(
     (item) =>
       (favorites
-        ? state.favorites.includes(item.id)
+        ? favoriteIds.includes(item.id)
         : item.kind === (tab === "wine" ? "wine" : "dish")) &&
       (favorites ||
         tab === "wine" ||
@@ -223,7 +285,7 @@ export function MenuPage() {
   const favoriteEvents = state.events.filter(
     (e) =>
       favorites &&
-      state.favorites.includes(e.id) &&
+      favoriteIds.includes(e.id) &&
       (e.title + " " + e.description)
         .toLocaleLowerCase("ru")
         .includes(query.toLocaleLowerCase("ru")),
@@ -348,15 +410,38 @@ export function MenuPage() {
           </div>
         )}
         {items.length ? (
-          <div className={"catalog " + (tab === "wine" ? "wine-list" : "")}>
-            {items.map((item, index) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                index={index}
-                category={tab === "wine" ? "wine" : category}
-              />
-            ))}
+          <div
+            className={
+              "catalog " +
+              (favorites ? "favorite-catalog " : "") +
+              (tab === "wine" ? "wine-list" : "")
+            }
+          >
+            {items.map((item, index) => {
+              const card = (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  index={
+                    favorites
+                      ? state.catalog.findIndex((entry) => entry.id === item.id)
+                      : index
+                  }
+                  category={tab === "wine" ? "wine" : category}
+                />
+              );
+              return favorites ? (
+                <FavoriteEntry
+                  key={item.id}
+                  id={item.id}
+                  saved={state.favorites.includes(item.id)}
+                >
+                  {card}
+                </FavoriteEntry>
+              ) : (
+                card
+              );
+            })}
           </div>
         ) : !favoriteEvents.length ? (
           <Panel>
@@ -373,15 +458,25 @@ export function MenuPage() {
             </Link>
           </Panel>
         ) : null}
-        {favoriteEvents.map((e) => (
-          <Panel key={e.id}>
-            <Link to={"/events/" + e.id}>
-              <img className="event-strip" src={e.image} alt={e.title} />
-              <h2>{e.title}</h2>
-            </Link>
-            <Favorite id={e.id} />
-          </Panel>
-        ))}
+        {favoriteEvents.length > 0 && (
+          <div className="favorite-catalog">
+            {favoriteEvents.map((e) => (
+              <FavoriteEntry
+                key={e.id}
+                id={e.id}
+                saved={state.favorites.includes(e.id)}
+              >
+                <Panel>
+                  <Link to={"/events/" + e.id}>
+                    <img className="event-strip" src={e.image} alt={e.title} />
+                    <h2>{e.title}</h2>
+                  </Link>
+                  <Favorite id={e.id} />
+                </Panel>
+              </FavoriteEntry>
+            ))}
+          </div>
+        )}
         <section
           className="collection-section"
           aria-labelledby="collection-title"
