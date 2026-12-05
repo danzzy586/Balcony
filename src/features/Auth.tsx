@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   MotionLink as Link,
@@ -17,6 +17,11 @@ export function Login() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setError("");
+    setMessage("");
+    setCode("");
+  }, [step]);
   function changeStep(value: string) {
     const query = new URLSearchParams(params);
     query.set("method", value);
