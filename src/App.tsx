@@ -143,10 +143,11 @@ export function Screen({
   className = "",
 }: {
   children: ReactNode;
-  active?: "home" | "calendar" | "wine" | "user";
+  active?: "home" | "calendar" | "wine" | "heart" | "user";
   nav?: boolean;
   className?: string;
 }) {
+  const { state } = useApp();
   return (
     <main className={"app-shell " + (nav ? "" : "without-nav ") + className}>
       <div
@@ -157,7 +158,7 @@ export function Screen({
       >
         {children}
       </div>
-      {nav && <Nav active={active} />}
+      {nav && <Nav active={active} hasFavorites={state.favorites.length > 0} />}
     </main>
   );
 }

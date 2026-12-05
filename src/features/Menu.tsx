@@ -1,3 +1,5 @@
+import { UNDO_DURATION_MS } from "../interaction.ts";
+import { requestKey } from "../api.ts";
 import {
   ChoiceLink,
   ChoiceTotal,
@@ -227,7 +229,7 @@ export function MenuPage() {
         .includes(query.toLocaleLowerCase("ru")),
   );
   return (
-    <Screen active="wine" nav={!favorites && !searching}>
+    <Screen active={favorites ? "heart" : "wine"} nav={!searching}>
       <section className="content">
         <Header
           title={
@@ -545,7 +547,7 @@ export function Choices() {
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
   const [removed, setRemoved] = useState<
-    { entry: ChoiceItem; index: number }[]
+    { entry: ChoiceItem; index: number; id: string; expiresAt: number }[]
   >([]);
   const lastRemoved = removed.at(-1);
   const removedItem = state.catalog.find(
@@ -612,7 +614,11 @@ export function Choices() {
   return (
     <Screen active="wine" nav={false}>
       <section
-        className={"content choice-content " + (lastRemoved ? "has-toast" : "")}
+        className={
+          "content choice-content " +
+          (editing ? "is-editing " : "") +
+          (lastRemoved ? "has-toast" : "")
+        }
       >
         <Header title={editing ? "Редактировать выбор" : "Ваш выбор"} />
         <div className="segment">
@@ -625,7 +631,7 @@ export function Choices() {
                   JSON.stringify(items) !==
                   JSON.stringify(state.choices[mode].items)
                 ) {
-                  setError("Сохраните изменения перед переключением подборки.");
+                  setError("Сохраните изменения перед переключением подборки");
                   return;
                 }
                 setParams({ mode: value });
@@ -693,9 +699,17 @@ export function Choices() {
                 <Button
                   className="choice-remove"
                   variant="danger"
-                  aria-label={"Убрать из подборки — " + item.name}
+                  aria-label={"Удалить из подборки — " + item.name}
                   onClick={() => {
-                    setRemoved((current) => [...current, { entry, index }]);
+                    setRemoved((current) => [
+                      ...current,
+                      {
+                        entry,
+                        index,
+                        id: requestKey(),
+                        expiresAt: Date.now() + UNDO_DURATION_MS,
+                      },
+                    ]);
                     setItems((current) =>
                       current.filter((i) => i.itemId !== entry.itemId),
                     );
@@ -703,7 +717,7 @@ export function Choices() {
                   }}
                 >
                   <Icon name="trash" />
-                  Убрать
+                  Удалить
                 </Button>
                 <Stepper
                   compact
@@ -730,7 +744,15 @@ export function Choices() {
         {!items.length && <Notice>Добавьте блюда или вина из меню.</Notice>}
         <ChoiceTotal value={total} />
         {error && (
-          <Notice kind="error" retry={save}>
+          <Notice
+            kind="error"
+            retry={save}
+            className={
+              error === "Сохраните изменения перед переключением подборки"
+                ? "choice-switch-notice"
+                : ""
+            }
+          >
             {error}
           </Notice>
         )}
@@ -771,9 +793,11 @@ export function Choices() {
       </section>
       {lastRemoved && removedItem && (
         <UndoToast
+          key={lastRemoved.id}
+          expiresAt={lastRemoved.expiresAt}
           name={removedItem.name}
           wine={removedItem.kind === "wine"}
-          onClose={() => setRemoved([])}
+          onExpire={() => setRemoved([])}
           onUndo={() => {
             setItems((current) => {
               if (current.some((i) => i.itemId === lastRemoved.entry.itemId))

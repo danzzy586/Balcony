@@ -143,14 +143,16 @@ export function Notice({
   children,
   kind = "info",
   retry,
+  className = "",
 }: {
   children: ReactNode;
   kind?: "error" | "info";
   retry?: () => void;
+  className?: string;
 }) {
   return (
     <div
-      className={"notice " + kind}
+      className={"notice " + kind + " " + className}
       role={kind === "error" ? "alert" : "status"}
     >
       {children}
@@ -237,13 +239,16 @@ export function Success({
 }
 export function Nav({
   active,
+  hasFavorites = false,
 }: {
-  active: "home" | "calendar" | "wine" | "user";
+  active: "home" | "calendar" | "wine" | "heart" | "user";
+  hasFavorites?: boolean;
 }) {
   const links = [
     ["home", "/", "Главная"],
     ["calendar", "/booking", "Бронирование"],
     ["wine", "/menu", "Меню и вино"],
+    ["heart", "/favorites", "Избранное"],
     ["user", "/profile", "Профиль"],
   ] as const;
   return (
@@ -256,8 +261,24 @@ export function Nav({
           key={name}
           to={to}
         >
-          <Icon name={name} />
-          {active === name && <span>{label}</span>}
+          <span className="nav-icon">
+            <Icon name={name} />
+            {name === "heart" && hasFavorites && (
+              <span className="nav-favorite-dot" aria-hidden="true" />
+            )}
+          </span>
+          {active === name && (
+            <>
+              <span className="nav-label-full">{label}</span>
+              <span className="nav-label-short" aria-hidden="true">
+                {name === "calendar"
+                  ? "Бронь"
+                  : name === "wine"
+                    ? "Меню"
+                    : label}
+              </span>
+            </>
+          )}
         </Link>
       ))}
     </nav>

@@ -72,6 +72,15 @@ export function RouteMotion({ children }: { children: ReactNode }) {
       frozenHero.style.animation = "none";
       frozenHero.style.transform = getComputedStyle(hero).transform;
     }
+    const countdown = live.querySelector<SVGElement>(".undo-toast-border path");
+    const frozenCountdown = node.querySelector<SVGElement>(
+      ".undo-toast-border path",
+    );
+    if (countdown && frozenCountdown) {
+      frozenCountdown.style.animation = "none";
+      frozenCountdown.style.strokeDashoffset =
+        getComputedStyle(countdown).strokeDashoffset;
+    }
     const originals = live.querySelectorAll<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >("input, textarea, select");
