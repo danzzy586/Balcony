@@ -1,8 +1,11 @@
 import { createApp } from "./app.ts";
 import { resolve } from "node:path";
 import express from "express";
-const { app, db } = createApp();
-if (process.env.NODE_ENV === "production") {
+const production =
+  process.env.NODE_ENV === "production" ||
+  process.argv.includes("--production");
+const { app, db } = createApp({ production });
+if (production) {
   app.use((_req, res, next) => {
     res.set(
       "Content-Security-Policy",

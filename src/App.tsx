@@ -72,6 +72,21 @@ function Provider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refresh().catch((e) => setError(e.message));
   }, []);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const resize = () =>
+      document.documentElement.style.setProperty(
+        "--viewport-height",
+        viewport.height + "px",
+      );
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      document.documentElement.style.removeProperty("--viewport-height");
+    };
+  }, []);
   if (!state)
     return (
       <main className="app-shell without-nav">
@@ -272,10 +287,17 @@ function BookingForm() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [checking, setChecking] = useState(true),
+    [availabilityError, setAvailabilityError] = useState(""),
+    [availabilityRevision, setAvailabilityRevision] = useState(0);
   const key = useRef(requestKey()),
     place = state.zones.find((z) => z.id === zone)!;
   useEffect(() => {
     let active = true;
+    setChecking(true);
+    setSlots([]);
+    setAvailabilityError("");
+    setError("");
     request<typeof slots>(
       "/availability?date=" +
         date +
@@ -287,12 +309,19 @@ function BookingForm() {
         if (active) setSlots(s);
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) setAvailabilityError(e.message);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
       });
     return () => {
       active = false;
     };
-  }, [date, zone]);
+  }, [date, zone, availabilityRevision, old?.id]);
+  const availableSlots = slots.filter(
+    (s) => !s.blocked && s.remaining >= guests,
+  );
+  const selectedSlot = availableSlots.find((s) => s.time === time);
   function changeZone(id: string) {
     const z = state.zones.find((z) => z.id === id)!;
     setZone(id);
@@ -383,12 +412,28 @@ function BookingForm() {
               Выбрать дату
             </button>
           </div>
-          <p className="caption">
-            На {dateLabel(state.dates[1])} мест нет. Выберите другую дату.
-          </p>
+          {!checking && !availabilityError && !availableSlots.length && (
+            <Notice>
+              На {dateLabel(date)} мест для вашей компании нет. Выберите другую
+              дату или зону.
+            </Notice>
+          )}
         </section>
         <section className="field">
           <h2>Время</h2>
+          {checking && (
+            <p className="caption" role="status">
+              Проверяем свободное время…
+            </p>
+          )}
+          {availabilityError && (
+            <Notice
+              kind="error"
+              retry={() => setAvailabilityRevision((n) => n + 1)}
+            >
+              {availabilityError}
+            </Notice>
+          )}
           <div className="time-grid">
             {state.times.map((t) => {
               const s = slots.find((s) => s.time === t);
@@ -397,7 +442,9 @@ function BookingForm() {
                   className={"chip " + (time === t ? "selected" : "")}
                   key={t}
                   aria-pressed={time === t}
-                  disabled={Boolean(s && (s.blocked || s.remaining < guests))}
+                  disabled={
+                    checking || !s || Boolean(s.blocked || s.remaining < guests)
+                  }
                   onClick={() => {
                     setTime(t);
                     key.current = requestKey();
@@ -408,6 +455,12 @@ function BookingForm() {
               );
             })}
           </div>
+          {!checking &&
+            !availabilityError &&
+            availableSlots.length > 0 &&
+            !selectedSlot && (
+              <p className="caption">Выберите доступное время.</p>
+            )}
         </section>
         <Stepper
           label="Количество гостей"
@@ -438,7 +491,7 @@ function BookingForm() {
             {error}
           </Notice>
         )}
-        <Button disabled={busy} onClick={submit}>
+        <Button disabled={busy || checking || !selectedSlot} onClick={submit}>
           {busy
             ? "Проверяем и сохраняем…"
             : old

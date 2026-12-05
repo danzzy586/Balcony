@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   useLocation,
@@ -541,35 +541,40 @@ export function Choices() {
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
   const nav = useNavigate();
-  const added = useRef("");
+  const addId = params.get("add"),
+    requestedServing = params.get("serving");
   useEffect(() => {
-    setItems(state.choices[mode].items);
-    setSaved(false);
-  }, [mode]);
-  useEffect(() => {
-    const id = params.get("add");
-    if (!id || added.current === id) return;
-    added.current = id;
-    const item = state.catalog.find((i) => i.id === id);
-    if (!item) return;
-    setItems((old) =>
-      old.some((i) => i.itemId === id)
-        ? old
-        : [
-            ...old,
-            {
-              itemId: id,
-              quantity: 1,
-              serving:
-                item.kind === "wine"
-                  ? params.get("serving") === "bottle"
-                    ? "bottle"
-                    : "glass"
-                  : "portion",
-            },
-          ],
+    const source = state.choices[mode].items;
+    const item = state.catalog.find((i) => i.id === addId);
+    if (!item || !item.available) {
+      setItems(source);
+      setSaved(false);
+      return;
+    }
+    const serving: ChoiceItem["serving"] =
+      item.kind === "wine"
+        ? requestedServing === "bottle"
+          ? "bottle"
+          : "glass"
+        : "portion";
+    const existing = source.find((i) => i.itemId === addId);
+    setItems(
+      existing
+        ? source.map((i) =>
+            i.itemId === addId
+              ? {
+                  ...i,
+                  serving,
+                  quantity:
+                    i.serving === serving ? Math.min(6, i.quantity + 1) : 1,
+                }
+              : i,
+          )
+        : [...source, { itemId: item.id, quantity: 1, serving }],
     );
-  }, [params]);
+    setSaved(false);
+    // URL задаёт начальную подборку; обновление с сервера не должно сбрасывать несохранённые правки.
+  }, [mode, addId, requestedServing]);
   const total = items.reduce((sum, entry) => {
     const item = state.catalog.find((i) => i.id === entry.itemId)!;
     return (
@@ -627,7 +632,11 @@ export function Choices() {
                 item.name +
                 (entry.serving === "bottle"
                   ? " · бутылка 750 мл"
-                  : " × " + entry.quantity)
+                  : entry.serving === "glass"
+                    ? " · бокал 150 мл"
+                    : "") +
+                " × " +
+                entry.quantity
               }
               detail={money(
                 (entry.serving === "bottle" ? item.bottlePrice! : item.price) *

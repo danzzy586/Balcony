@@ -114,7 +114,7 @@ small,
   margin: 0 auto;
   width: 100%;
   max-width: 480px;
-  height: 100dvh;
+  height: var(--viewport-height, 100dvh);
   background: var(--bg);
   overflow: hidden;
 }
@@ -1133,4 +1133,12 @@ input[type="range"] {
 
 .without-nav .content.success-page {
   padding-top: 76px;
+}
+
+.item-card.dish .item-main p:last-child {
+  font-size: 16px;
+  line-height: 24px;
+}
+.card-actions {
+  gap: 12px;
 }
