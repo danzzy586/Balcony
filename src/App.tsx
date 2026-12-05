@@ -1,3 +1,4 @@
+import { RouteMotion } from "./motion.tsx";
 import { BookingCalendar } from "./features/Calendar.tsx";
 import { Login } from "./features/Auth.tsx";
 import { requestKey } from "./api.ts";
@@ -5,14 +6,16 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   BrowserRouter,
-  Link,
   Navigate,
   Route,
   Routes,
   useLocation,
-  useNavigate,
   useParams,
 } from "react-router-dom";
+import {
+  MotionLink as Link,
+  useMotionNavigate as useNavigate,
+} from "./motion.tsx";
 import type { State } from "../shared/types.ts";
 import {
   dateLabel,
@@ -144,10 +147,6 @@ export function Screen({
   nav?: boolean;
   className?: string;
 }) {
-  const location = useLocation();
-  useEffect(() => {
-    document.querySelector(".screen-scroll")?.scrollTo(0, 0);
-  }, [location.pathname]);
   return (
     <main className={"app-shell " + (nav ? "" : "without-nav ") + className}>
       <div
@@ -230,7 +229,7 @@ function Home() {
         {tasting ? (
           <Link to={"/events/" + tasting.id}>
             <img
-              className="event-strip"
+              className="event-strip home-event-image"
               src={tasting.image}
               alt={tasting.title}
             />
@@ -286,7 +285,12 @@ function BookingForm() {
     >([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const [picker, setPicker] = useState(false);
+  const location = useLocation();
+  const picker = new URLSearchParams(location.search).has("calendar");
+  function closeCalendar() {
+    if (location.state?.bookingCalendar) nav(-1);
+    else nav(location.pathname, { replace: true, motion: "back" });
+  }
   const [checking, setChecking] = useState(true),
     [availabilityError, setAvailabilityError] = useState(""),
     [availabilityRevision, setAvailabilityRevision] = useState(0);
@@ -351,10 +355,10 @@ function BookingForm() {
       <BookingCalendar
         dates={state.dates}
         value={date}
-        onBack={() => setPicker(false)}
+        onBack={closeCalendar}
         onSelect={(d) => {
           setDate(d);
-          setPicker(false);
+          closeCalendar();
           key.current = requestKey();
         }}
       />
@@ -362,7 +366,7 @@ function BookingForm() {
   return (
     <Screen active="calendar" nav={!old}>
       <section className="content">
-        <Header title={old ? "Изменить бронь" : "Бронирование"} back={!!old} />
+        <Header title={old ? "Изменить бронь" : "Бронирование"} back />
         <section className="field">
           <h2>Где будете сидеть</h2>
           <div className="zone-grid">
@@ -407,7 +411,9 @@ function BookingForm() {
             <button
               type="button"
               className="chip"
-              onClick={() => setPicker(true)}
+              onClick={() =>
+                nav("?calendar=1", { state: { bookingCalendar: true } })
+              }
             >
               Выбрать дату
             </button>
@@ -863,7 +869,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Provider>
-        <Router />
+        <RouteMotion>
+          <Router />
+        </RouteMotion>
       </Provider>
     </BrowserRouter>
   );

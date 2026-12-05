@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import {
+  MotionLink as Link,
+  useMotionNavigate as useNavigate,
+} from "../motion.tsx";
 import { Screen, useApp } from "../App.tsx";
 import { Button, Icon, Notice, Row, Success } from "../ui.tsx";
 
@@ -7,14 +11,16 @@ export function Login() {
   const { state, mutate } = useApp();
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const [step, setStep] = useState(params.get("method") || "phone");
+  const step = params.get("method") || "phone";
   const [phone, setPhone] = useState(state.guest.phone);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   function changeStep(value: string) {
-    setStep(value);
+    const query = new URLSearchParams(params);
+    query.set("method", value);
+    nav("/login?" + query, { motion: value === "phone" ? "back" : "forward" });
     setError("");
     setMessage("");
     setCode("");

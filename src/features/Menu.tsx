@@ -1,11 +1,15 @@
-import { useEffect, useState } from "react";
 import {
-  Link,
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+  ChoiceLink,
+  ChoiceTotal,
+  ServingSelector,
+  UndoToast,
+} from "../controls.tsx";
+import { useEffect, useState } from "react";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
+import {
+  MotionLink as Link,
+  useMotionNavigate as useNavigate,
+} from "../motion.tsx";
 import { Screen, useApp } from "../App.tsx";
 import {
   Button,
@@ -376,13 +380,23 @@ export function MenuPage() {
             <Favorite id={e.id} />
           </Panel>
         ))}
-        <h2>Ваш выбор</h2>
-        <Link className="list-row" to="/choices?mode=1">
-          На одного<small>Личная подборка блюд и вина</small>
-        </Link>
-        <Link className="list-row" to="/choices?mode=2">
-          На двоих<small>Ваша сохранённая подборка</small>
-        </Link>
+        <section
+          className="collection-section"
+          aria-labelledby="collection-title"
+        >
+          <h2 id="collection-title">Ваш выбор</h2>
+          <p className="muted">Ваши личные подборки блюд и вина.</p>
+          <ChoiceLink
+            to="/choices?mode=1"
+            title="На одного"
+            detail="Личная подборка блюд и вина"
+          />
+          <ChoiceLink
+            to="/choices?mode=2"
+            title="На двоих"
+            detail="Ваша сохранённая подборка"
+          />
+        </section>
       </section>
     </Screen>
   );
@@ -490,43 +504,33 @@ export function ItemDetails() {
                 Сыры региона
               </Link>
             </div>
-            <div
-              className={
-                "serving-selector " + (serving === "bottle" ? "bottle" : "")
-              }
-            >
-              <button
-                aria-pressed={serving === "glass"}
-                onClick={() => setServing("glass")}
-              >
-                <span>Бокал · 150 мл</span>
-                <strong>{money(item.price)}</strong>
-              </button>
-              <button
-                aria-pressed={serving === "bottle"}
-                onClick={() => setServing("bottle")}
-              >
-                <span>Бутылка · 750 мл</span>
-                <strong>{money(item.bottlePrice!)}</strong>
-              </button>
-            </div>
+            <ServingSelector
+              value={serving}
+              onChange={setServing}
+              glassPrice={item.price}
+              bottlePrice={item.bottlePrice}
+            />
             <Link className="button primary" to="/booking">
               Забронировать стол к вину
             </Link>
           </>
         )}
-        <Link
-          className="button secondary"
-          to={
-            "/choices?mode=2&add=" +
-            item.id +
-            "&serving=" +
-            (item.kind === "wine" ? serving : "portion")
-          }
-        >
-          Добавить в мой выбор
-        </Link>
-        {item.kind === "dish" && <Favorite id={item.id} wide />}
+        <div className="item-detail-actions">
+          <Link
+            className={
+              "button " + (item.kind === "dish" ? "primary" : "secondary")
+            }
+            to={
+              "/choices?mode=2&add=" +
+              item.id +
+              "&serving=" +
+              (item.kind === "wine" ? serving : "portion")
+            }
+          >
+            Добавить в мой выбор
+          </Link>
+          {item.kind === "dish" && <Favorite id={item.id} wide />}
+        </div>
       </section>
     </Screen>
   );
@@ -540,10 +544,18 @@ export function Choices() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
+  const [removed, setRemoved] = useState<
+    { entry: ChoiceItem; index: number }[]
+  >([]);
+  const lastRemoved = removed.at(-1);
+  const removedItem = state.catalog.find(
+    (item) => item.id === lastRemoved?.entry.itemId,
+  );
   const nav = useNavigate();
   const addId = params.get("add"),
     requestedServing = params.get("serving");
   useEffect(() => {
+    setRemoved([]);
     const source = state.choices[mode].items;
     const item = state.catalog.find((i) => i.id === addId);
     if (!item || !item.available) {
@@ -589,7 +601,8 @@ export function Choices() {
       await mutate("/choices/" + mode, "PUT", { items });
       setSaved(true);
       setError("");
-      setParams({ mode }, { replace: true });
+      setRemoved([]);
+      nav("?mode=" + mode, { replace: true, motion: "back" });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -598,7 +611,9 @@ export function Choices() {
   }
   return (
     <Screen active="wine" nav={false}>
-      <section className="content">
+      <section
+        className={"content choice-content " + (lastRemoved ? "has-toast" : "")}
+      >
         <Header title={editing ? "Редактировать выбор" : "Ваш выбор"} />
         <div className="segment">
           {["1", "2"].map((value) => (
@@ -623,7 +638,7 @@ export function Choices() {
         <p className="muted">
           Сохраняйте блюда и вина, к которым хотите вернуться.
         </p>
-        {items.map((entry) => {
+        {items.map((entry, index) => {
           const item = state.catalog.find((i) => i.id === entry.itemId)!;
           return !editing ? (
             <Row
@@ -645,10 +660,14 @@ export function Choices() {
               to={"/menu/" + item.id}
             />
           ) : (
-            <Panel key={entry.itemId}>
-              <Link to={"/menu/" + item.id}>
+            <article
+              className="choice-item"
+              key={entry.itemId}
+              aria-label={item.name}
+            >
+              <Link className="choice-item-heading" to={"/menu/" + item.id}>
                 <h2>{item.name}</h2>
-                <p className="accent">
+                <p className="choice-item-price">
                   {money(
                     (entry.serving === "bottle"
                       ? item.bottlePrice!
@@ -656,61 +675,60 @@ export function Choices() {
                   )}
                 </p>
               </Link>
-              <Stepper
-                label={
-                  item.kind === "wine"
-                    ? "Количество порций вина"
-                    : "Количество порций"
-                }
-                value={entry.quantity}
-                max={6}
-                onChange={(quantity) => {
-                  setItems(
-                    items.map((i) =>
-                      i.itemId === entry.itemId ? { ...i, quantity } : i,
-                    ),
-                  );
-                  setSaved(false);
-                }}
-              />
               {item.kind === "wine" && (
-                <div className="chips">
-                  {(["glass", "bottle"] as const).map((s) => (
-                    <button
-                      className={
-                        "chip " + (entry.serving === s ? "selected" : "")
-                      }
-                      key={s}
-                      onClick={() => {
-                        setItems(
-                          items.map((i) =>
-                            i.itemId === entry.itemId
-                              ? { ...i, serving: s }
-                              : i,
-                          ),
-                        );
-                        setSaved(false);
-                      }}
-                    >
-                      {s === "glass" ? "Бокал 150 мл" : "Бутылка 750 мл"}
-                    </button>
-                  ))}
-                </div>
+                <ServingSelector
+                  compact
+                  value={entry.serving === "bottle" ? "bottle" : "glass"}
+                  onChange={(serving) => {
+                    setItems((current) =>
+                      current.map((i) =>
+                        i.itemId === entry.itemId ? { ...i, serving } : i,
+                      ),
+                    );
+                    setSaved(false);
+                  }}
+                />
               )}
-              <Button
-                variant="text"
-                onClick={() => {
-                  setItems(items.filter((i) => i.itemId !== entry.itemId));
-                  setSaved(false);
-                }}
-              >
-                Убрать из подборки
-              </Button>
-            </Panel>
+              <div className="choice-item-controls">
+                <Button
+                  className="choice-remove"
+                  variant="danger"
+                  aria-label={"Убрать из подборки — " + item.name}
+                  onClick={() => {
+                    setRemoved((current) => [...current, { entry, index }]);
+                    setItems((current) =>
+                      current.filter((i) => i.itemId !== entry.itemId),
+                    );
+                    setSaved(false);
+                  }}
+                >
+                  <Icon name="trash" />
+                  Убрать
+                </Button>
+                <Stepper
+                  compact
+                  label={
+                    (item.kind === "wine"
+                      ? "Количество порций вина — "
+                      : "Количество порций — ") + item.name
+                  }
+                  value={entry.quantity}
+                  max={6}
+                  onChange={(quantity) => {
+                    setItems((current) =>
+                      current.map((i) =>
+                        i.itemId === entry.itemId ? { ...i, quantity } : i,
+                      ),
+                    );
+                    setSaved(false);
+                  }}
+                />
+              </div>
+            </article>
           );
         })}
         {!items.length && <Notice>Добавьте блюда или вина из меню.</Notice>}
-        <h2 aria-live="polite">Стоимость подборки · {money(total)}</h2>
+        <ChoiceTotal value={total} />
         {error && (
           <Notice kind="error" retry={save}>
             {error}
@@ -727,7 +745,8 @@ export function Choices() {
                 variant="secondary"
                 onClick={() => {
                   setItems(state.choices[mode].items);
-                  setParams({ mode });
+                  setRemoved([]);
+                  nav("?mode=" + mode, { motion: "back" });
                   setSaved(false);
                   setError("");
                 }}
@@ -740,7 +759,7 @@ export function Choices() {
             </>
           ) : (
             <>
-              <Button onClick={() => setParams({ mode, edit: "1" })}>
+              <Button onClick={() => nav("?mode=" + mode + "&edit=1")}>
                 Редактировать выбор
               </Button>
               <Button variant="secondary" onClick={() => nav("/menu")}>
@@ -750,6 +769,28 @@ export function Choices() {
           )}
         </div>
       </section>
+      {lastRemoved && removedItem && (
+        <UndoToast
+          name={removedItem.name}
+          wine={removedItem.kind === "wine"}
+          onClose={() => setRemoved([])}
+          onUndo={() => {
+            setItems((current) => {
+              if (current.some((i) => i.itemId === lastRemoved.entry.itemId))
+                return current;
+              const restored = [...current];
+              restored.splice(
+                Math.min(lastRemoved.index, restored.length),
+                0,
+                lastRemoved.entry,
+              );
+              return restored;
+            });
+            setRemoved((current) => current.slice(0, -1));
+            setSaved(false);
+          }}
+        />
+      )}
     </Screen>
   );
 }

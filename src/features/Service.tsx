@@ -1,11 +1,11 @@
+import { Disclosure } from "../controls.tsx";
 import { requestKey } from "../api.ts";
 import { useEffect, useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+  MotionLink as Link,
+  useMotionNavigate as useNavigate,
+} from "../motion.tsx";
 import { Screen, useApp } from "../App.tsx";
 import { Button, Header, Icon, Notice, Panel, Row, Success } from "../ui.tsx";
 import {
@@ -476,10 +476,15 @@ export function GuestCard() {
         >
           Добавить в Wallet
         </Button>
-        <Row title="Условия клуба" to="/help/club" />
-        <Row title="Привилегии уровня" to="/help/privileges" />
-        <Row title="История баллов" to="/help/points" />
-        <Row title="Как работает карта" to="/help/card" />
+        <div className="card-disclosures">
+          {["club", "privileges", "points", "card"].map((topic) => (
+            <Disclosure key={topic} title={help[topic].title}>
+              {help[topic].paragraphs.map((text) => (
+                <p key={text}>{text}</p>
+              ))}
+            </Disclosure>
+          ))}
+        </div>
       </section>
     </Screen>
   );

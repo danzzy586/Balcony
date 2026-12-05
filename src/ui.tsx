@@ -1,6 +1,11 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import {
+  MotionLink as Link,
+  useMotionNavigate as useNavigate,
+} from "./motion.tsx";
 const icons = {
+  close: "close.svg",
+  trash: "trash.svg",
   home: "abc22.svg",
   calendar: "baf18.svg",
   wine: "47ae4.svg",
@@ -162,15 +167,21 @@ export function Stepper({
   value,
   max,
   onChange,
+  compact = false,
 }: {
   label: string;
   value: number;
   max: number;
   onChange: (n: number) => void;
+  compact?: boolean;
 }) {
   return (
-    <div className="field">
-      <h2>{label}</h2>
+    <div
+      className={compact ? "stepper-compact" : "field"}
+      role="group"
+      aria-label={label}
+    >
+      <h2 className={compact ? "sr-only" : undefined}>{label}</h2>
       <div className="stepper">
         <IconButton
           name="minus"

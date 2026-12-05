@@ -1,12 +1,11 @@
 import { Favorite } from "./Menu.tsx";
 import { requestKey } from "../api.ts";
 import { useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+  MotionLink as Link,
+  useMotionNavigate as useNavigate,
+} from "../motion.tsx";
 import { downloadCalendar, Screen, useApp } from "../App.tsx";
 import {
   Button,
