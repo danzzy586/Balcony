@@ -8,6 +8,7 @@ import {
 } from "node:crypto";
 import { z } from "zod";
 import { catalog, dateAtOffset, times, zones } from "../shared/catalog.ts";
+import { menuSets } from "../shared/menu-sets.ts";
 import {
   openDatabase,
   priceFor,
@@ -49,6 +50,35 @@ const itemSchema = z
     serving: z.enum(["portion", "glass", "bottle"]),
   })
   .strict();
+
+function validateSelection(items: z.infer<typeof itemSchema>[]) {
+  const keys = new Set<string>();
+  for (const entry of items) {
+    const item = catalog.find((i) => i.id === entry.itemId);
+    if (!item || !item.available) fail(400, "ITEM", "Позиция недоступна.");
+    if (keys.has(entry.itemId))
+      fail(
+        400,
+        "DUPLICATE",
+        "Одна позиция должна встречаться в подборке один раз.",
+      );
+    keys.add(entry.itemId);
+    if (
+      (item.kind === "dish" && entry.serving !== "portion") ||
+      (item.kind === "wine" && entry.serving === "portion")
+    )
+      fail(400, "SERVING", "Выберите доступный вариант подачи.");
+  }
+}
+function orderRecord(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    mode: String(row.mode),
+    items: JSON.parse(String(row.items)),
+    total: Number(row.total),
+    createdAt: String(row.created_at),
+  };
+}
 
 export function createApp(
   options: {
@@ -254,6 +284,13 @@ export function createApp(
         hasAccess: Boolean(guest.has_access),
       },
       catalog,
+      menuSets: menuSets.map((set) => ({ ...set, total: priceFor(set.items) })),
+      orders: db
+        .prepare(
+          "SELECT * FROM orders WHERE guest_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50",
+        )
+        .all(id)
+        .map(orderRecord),
       zones,
       times,
       dates: Array.from({ length: 31 }, (_, i) => dateAtOffset(i)),
@@ -480,27 +517,64 @@ export function createApp(
       z.object({ items: z.array(itemSchema).max(catalog.length) }).strict(),
       req.body,
     );
-    const keys = new Set<string>();
-    for (const entry of items) {
-      const item = catalog.find((i) => i.id === entry.itemId);
-      if (!item || !item.available) fail(400, "ITEM", "Позиция недоступна.");
-      if (keys.has(entry.itemId))
-        fail(
-          400,
-          "DUPLICATE",
-          "Одна позиция должна встречаться в подборке один раз.",
-        );
-      keys.add(entry.itemId);
-      if (
-        (item.kind === "dish" && entry.serving !== "portion") ||
-        (item.kind === "wine" && entry.serving === "portion")
-      )
-        fail(400, "SERVING", "Выберите доступный вариант подачи.");
-    }
+    validateSelection(items);
     db.prepare(
       "INSERT INTO choices VALUES (?,?,?) ON CONFLICT(guest_id,mode) DO UPDATE SET items=excluded.items",
     ).run(guestId(req), mode, JSON.stringify(items));
     res.json({ items, total: priceFor(items) });
+  });
+  app.get("/api/orders/:id", (req, res) => {
+    access(req);
+    const row = db
+      .prepare("SELECT * FROM orders WHERE id=? AND guest_id=?")
+      .get(String(req.params.id), guestId(req));
+    if (!row) fail(404, "NOT_FOUND", "Демозаказ не найден");
+    res.json(orderRecord(row));
+  });
+  app.post("/api/orders", (req, res) => {
+    access(req);
+    res.json(
+      idempotent(req, () => {
+        rate("orders:" + guestId(req), 12, 60);
+        const { mode, items } = parse(
+          z
+            .object({
+              mode: z.enum(["1", "2"]),
+              items: z.array(itemSchema).min(1).max(catalog.length),
+            })
+            .strict(),
+          req.body,
+        );
+        validateSelection(items);
+        const snapshot = items.map((entry) => {
+          const item = catalog.find((item) => item.id === entry.itemId)!;
+          return {
+            ...entry,
+            name: item.name,
+            unitPrice:
+              entry.serving === "bottle" ? item.bottlePrice! : item.price,
+          };
+        });
+        const order = {
+          id: randomUUID(),
+          mode,
+          items: snapshot,
+          total: priceFor(items),
+          createdAt: new Date().toISOString(),
+        };
+        db.prepare(
+          "INSERT INTO orders(id,guest_id,mode,items,total,created_at) VALUES (?,?,?,?,?,?)",
+        ).run(
+          order.id,
+          guestId(req),
+          mode,
+          JSON.stringify(snapshot),
+          order.total,
+          order.createdAt,
+        );
+        return order;
+      }),
+    );
   });
   app.post("/api/events/:id/register", (req, res) =>
     res.json(
@@ -674,7 +748,13 @@ export function createApp(
   app.post("/api/reset", (req, res) => {
     const id = guestId(req);
     transaction(db, () => {
-      for (const table of ["favorites", "messages", "choices", "idempotency"])
+      for (const table of [
+        "favorites",
+        "messages",
+        "choices",
+        "orders",
+        "idempotency",
+      ])
         db.prepare(`DELETE FROM ${table} WHERE guest_id=?`).run(id);
       db.prepare("UPDATE bookings SET status='cancelled' WHERE guest_id=?").run(
         id,

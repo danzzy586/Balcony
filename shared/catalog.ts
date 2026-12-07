@@ -1,3 +1,4 @@
+import { catalogAdditions } from "./catalog-additions.ts";
 export type MenuItem = {
   id: string;
   name: string;
@@ -5,6 +6,8 @@ export type MenuItem = {
   price: number;
   bottlePrice?: number;
   producer?: string;
+  sugar?: string;
+  grapes?: string;
   color?: string;
   categories: string[];
   kind: "dish" | "wine";
@@ -320,6 +323,7 @@ export const catalog: MenuItem[] = [
     available: true,
     image: null,
   },
+  ...catalogAdditions,
 ];
 export const zones = [
   {

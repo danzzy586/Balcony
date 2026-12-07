@@ -1,5 +1,6 @@
 import { RouteMotion } from "./motion.tsx";
 import { BookingCalendar } from "./features/Calendar.tsx";
+import { OrderDetails, OrderHistory } from "./features/Orders.tsx";
 import { Login } from "./features/Auth.tsx";
 import { requestKey } from "./api.ts";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -23,7 +24,8 @@ import {
   isUpcoming,
   bySlot,
 } from "../shared/catalog.ts";
-import { MenuPage, ItemDetails, Choices } from "./features/Menu.tsx";
+import { MenuPage, ItemDetails } from "./features/Menu.tsx";
+import { Choices } from "./features/Choices.tsx";
 import {
   Events,
   EventDetails,
@@ -184,7 +186,7 @@ function Home() {
   const tasting =
     state.events.find((e) => e.kind === "tasting") || state.events[0];
   return (
-    <Screen active="home">
+    <Screen active="home" className={booking ? "home-has-booking" : ""}>
       <div className="hero">
         <img
           src="/assets/45526.png"
@@ -198,24 +200,33 @@ function Home() {
         </div>
       </div>
       <section className="booking-callout">
-        <Link className="button primary" to="/booking">
-          Забронировать стол
-        </Link>
-        {booking ? (
-          <Link to={"/bookings/" + booking.id} className="nearest">
-            <div>
-              <small>Ваша бронь</small>
-              <span>
-                {state.zones.find((z) => z.id === booking.zone)?.name} ·{" "}
-                {guestLabel(booking.guests)}
-              </span>
-            </div>
-            <div>
-              <small>{dateLabel(booking.date)}</small>
-              <span>{booking.time}</span>
-            </div>
+        {booking && (
+          <Link
+            to={"/bookings/" + booking.id}
+            className="nearest nearest-prominent"
+          >
+            <span className="nearest-status">
+              <Icon name="check" /> Ваша бронь подтверждена
+            </span>
+            <span className="nearest-date">
+              {dateLabel(booking.date)} <strong>{booking.time}</strong>
+            </span>
+            <span className="nearest-place">
+              {state.zones.find((z) => z.id === booking.zone)?.name} ·{" "}
+              {guestLabel(booking.guests)}
+            </span>
+            <span className="nearest-open">
+              Открыть бронь <Icon name="chevron" />
+            </span>
           </Link>
-        ) : (
+        )}
+        <Link
+          className={"button " + (booking ? "secondary" : "primary")}
+          to="/booking"
+        >
+          {booking ? "Забронировать ещё стол" : "Забронировать стол"}
+        </Link>
+        {!booking && (
           <p className="caption">
             Выберите место, где ваш вечер станет особенным.
           </p>
@@ -797,6 +808,22 @@ function Router() {
         element={
           <Gate>
             <Choices />
+          </Gate>
+        }
+      />
+      <Route
+        path="/orders"
+        element={
+          <Gate>
+            <OrderHistory />
+          </Gate>
+        }
+      />
+      <Route
+        path="/orders/:id"
+        element={
+          <Gate>
+            <OrderDetails />
           </Gate>
         }
       />

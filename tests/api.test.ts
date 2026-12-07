@@ -5,7 +5,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createApp } from "../server/app.ts";
-import { dateAtOffset } from "../shared/catalog.ts";
+import { catalog, dateAtOffset } from "../shared/catalog.ts";
 import type { State } from "../shared/types.ts";
 
 async function fixture() {
@@ -63,6 +63,136 @@ const booking = {
   guests: 2,
   note: "Тихий стол",
 };
+
+test("Расширенный каталог содержит 20 вин, 38 блюд и шесть согласованных сетов", async () => {
+  const f = await fixture();
+  try {
+    const a = await f.visitor();
+    const state = (await a.call("/bootstrap")).data as State;
+    assert.equal(
+      state.catalog.filter((item) => item.kind === "wine").length,
+      20,
+    );
+    assert.equal(
+      state.catalog.filter((item) => item.kind === "dish").length,
+      38,
+    );
+    assert.equal(
+      new Set(state.catalog.map((item) => item.id)).size,
+      state.catalog.length,
+    );
+    assert.equal(state.menuSets.length, 6);
+    assert.equal(
+      state.menuSets.find((set) => set.id === "quiet-evening")!.total,
+      2900,
+    );
+    assert.equal(
+      state.menuSets.find((set) => set.id === "evening-for-two")!.total,
+      9590,
+    );
+    for (const set of state.menuSets) {
+      assert.ok(set.items.some((entry) => entry.itemId.startsWith("dish-")));
+      assert.ok(set.items.some((entry) => entry.itemId.startsWith("wine-")));
+      for (const entry of set.items)
+        assert.ok(
+          state.catalog.some(
+            (item) => item.id === entry.itemId && item.available,
+          ),
+        );
+      assert.equal(
+        (await a.call("/choices/" + set.mode, "PUT", { items: set.items }))
+          .status,
+        200,
+      );
+    }
+  } finally {
+    await f.close();
+  }
+});
+
+test("Демозаказ хранит снимок цен, приватен и не дублируется при повторе запроса", async () => {
+  const f = await fixture();
+  try {
+    const a = await f.visitor(),
+      b = await f.visitor();
+    const items = [
+      { itemId: "wine-6", quantity: 2, serving: "glass" },
+      { itemId: "dish-31", quantity: 1, serving: "portion" },
+    ];
+    const body = { mode: "1", items },
+      key = crypto.randomUUID();
+    const [first, repeated] = await Promise.all([
+      a.call("/orders", "POST", body, key),
+      a.call("/orders", "POST", body, key),
+    ]);
+    assert.equal(first.status, 200);
+    assert.deepEqual(repeated.data, first.data);
+    assert.equal(first.data.total, 3290);
+    assert.equal(first.data.items[0].unitPrice, 950);
+    assert.equal(first.data.items[0].name, "Hay Bay · Рислинг");
+    assert.equal(
+      (await a.call("/orders", "POST", { ...body, mode: "2" }, key)).status,
+      409,
+    );
+    assert.equal((await a.call("/orders/" + first.data.id)).status, 200);
+    assert.equal((await b.call("/orders/" + first.data.id)).status, 404);
+    assert.equal(((await b.call("/bootstrap")).data as State).orders.length, 0);
+    await a.call("/choices/1", "PUT", { items: [] });
+    assert.equal(((await a.call("/bootstrap")).data as State).orders.length, 1);
+    assert.equal(
+      (f.db.prepare("SELECT count(*) AS n FROM orders").get() as { n: number })
+        .n,
+      1,
+    );
+    assert.equal(
+      (await a.call("/orders", "POST", { ...body, total: 1 })).status,
+      400,
+    );
+    assert.equal(
+      (await a.call("/orders", "POST", { mode: "1", items: [] })).status,
+      400,
+    );
+    assert.equal(
+      (
+        await a.call("/orders", "POST", {
+          mode: "1",
+          items: [{ itemId: "wine-6", quantity: 7, serving: "glass" }],
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await a.call("/orders", "POST", {
+          mode: "1",
+          items: [items[0], items[0]],
+        })
+      ).status,
+      400,
+    );
+    const wine = catalog.find((item) => item.id === "wine-6")!;
+    const originalPrice = wine.price;
+    try {
+      wine.price = 1000;
+      assert.equal((await a.call("/orders/" + first.data.id)).data.total, 3290);
+      assert.equal((await a.call("/orders", "POST", body)).data.total, 3390);
+    } finally {
+      wine.price = originalPrice;
+    }
+    await b.call("/orders", "POST", {
+      mode: "2",
+      items: [{ itemId: "wine-20", quantity: 1, serving: "bottle" }],
+    });
+    await a.call("/reset", "POST");
+    assert.equal(((await a.call("/bootstrap")).data as State).orders.length, 0);
+    assert.equal(
+      ((await b.call("/bootstrap")).data as State).orders[0].total,
+      5000,
+    );
+  } finally {
+    await f.close();
+  }
+});
 
 test("Бронь сохраняется, изменяется и отменяется, повтор запроса не создаёт дубликат", async () => {
   const f = await fixture();
@@ -378,6 +508,14 @@ test("База на диске и сессия сохраняются после
       ).status,
       200,
     );
+    await fetch(base + "/api/orders", {
+      method: "POST",
+      headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({
+        mode: "1",
+        items: [{ itemId: "wine-6", quantity: 1, serving: "bottle" }],
+      }),
+    });
     await new Promise<void>((r) => server.close(() => r()));
     instance.db.close();
     instance = createApp({ databasePath, origin: "http://balcony.test" });
@@ -389,6 +527,8 @@ test("База на диске и сессия сохраняются после
     ).json()) as State;
     assert.equal(restored.bookings.length, 1);
     assert.equal(restored.guest.hasAccess, true);
+    assert.equal(restored.orders[0].total, 3600);
+    assert.equal(restored.orders[0].items[0].serving, "bottle");
     assert.equal((await fetch(base + "/api/health")).status, 200);
   } finally {
     await new Promise<void>((r) => server.close(() => r()));

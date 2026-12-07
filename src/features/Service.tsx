@@ -77,6 +77,12 @@ export function ProfilePage() {
           to="/profile/bookings"
         />
         <ProfileRow
+          icon="booking"
+          title="Демозаказы"
+          detail="История и повтор выбора"
+          to="/orders"
+        />
+        <ProfileRow
           icon="heart"
           title="Избранное"
           detail={

@@ -108,8 +108,7 @@ export function ChoiceLink({
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const link = useRef<HTMLAnchorElement>(null);
   const [distance, setDistance] = useState(0),
-    [completing, setCompleting] = useState(false),
-    [cover, setCover] = useState(false);
+    [completing, setCompleting] = useState(false);
   const [size, setSize] = useState({ width: 358, height: 168 });
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -135,17 +134,13 @@ export function ChoiceLink({
       navigate(to);
       return;
     }
-    setDistance(size.width * 0.6);
-    timers.current.push(setTimeout(() => setCover(true), 140));
-    timers.current.push(setTimeout(() => navigate(to), 340));
+    setDistance((current) => Math.max(current, size.width * 0.6));
+    timers.current.push(setTimeout(() => navigate(to), 160));
   }
   const pull = choiceSwipe(size.width, distance, 0).pull;
-  const radius = cover ? Math.hypot(size.width, size.height) : size.height / 2;
-  const cx = size.width - pull,
-    cy = size.height / 2;
-  const circle = `M ${cx - radius} ${cy} a ${radius} ${radius} 0 1 0 ${radius * 2} 0 a ${radius} ${radius} 0 1 0 ${-radius * 2} 0 Z`;
-  // The circle keeps its radius; only the trailing neck bends and narrows.
-  const neck = `M ${size.width} 0 C ${size.width - pull * 0.15} 0 ${cx + radius * 0.85} ${cy - radius * 0.5} ${cx + radius * 0.6} ${cy - radius * 0.8} Q ${cx + radius * 0.2} ${cy} ${cx + radius * 0.6} ${cy + radius * 0.8} C ${cx + radius * 0.85} ${cy + radius * 0.5} ${size.width - pull * 0.15} ${size.height} ${size.width} ${size.height} Z`;
+  const radius = size.height / 2;
+  const cx = size.width - pull;
+  const fill = `M ${cx} 0 H ${size.width} V ${size.height} H ${cx} A ${radius} ${radius} 0 0 1 ${cx} 0 Z`;
   const copy = (
     <>
       <span className="choice-link-tag">Ваш выбор</span>
@@ -164,15 +159,8 @@ export function ChoiceLink({
       }
       style={
         {
-          "--choice-clip": `path("${circle} ${neck}")`,
+          "--choice-clip": `path("${fill}")`,
           "--swipe-distance": `${Math.min(1, distance / (size.width * 0.6)) * 16}px`,
-          "--drop-x": `${cx - size.height / 2 - 18}px`,
-          "--drop-y": `${cy - 10}px`,
-          "--drop-scale": Math.max(
-            0,
-            Math.min(1, (distance / size.width - 0.5) / 0.1),
-          ),
-          "--drop-flight": `${-size.width * 0.4}px`,
         } as CSSProperties
       }
       onPointerDown={(event) => {
@@ -194,6 +182,7 @@ export function ChoiceLink({
         if (x > 10 && x > y * 1.3) {
           event.currentTarget.setPointerCapture(event.pointerId);
           setDistance(x);
+          if (choiceSwipe(start.current.width, x, y).complete) activate();
         }
       }}
       onPointerUp={(event) => {
@@ -234,7 +223,6 @@ export function ChoiceLink({
     >
       <span className="choice-link-copy">{copy}</span>
       <span className="choice-link-fill" aria-hidden="true" />
-      <span className="choice-link-droplet" aria-hidden="true" />
       <span
         className="choice-link-copy choice-link-copy-ink"
         aria-hidden="true"

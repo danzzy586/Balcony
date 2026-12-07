@@ -1,4 +1,5 @@
 import type { MenuItem, zones } from "./catalog.ts";
+import type { MenuSet } from "./menu-sets.ts";
 export type Zone = (typeof zones)[number];
 export type ChoiceItem = {
   itemId: string;
@@ -49,6 +50,13 @@ export type Guest = {
   preferences: Record<string, boolean>;
   notifications: Record<string, boolean>;
 };
+export type DemoOrder = {
+  id: string;
+  mode: "1" | "2";
+  items: (ChoiceItem & { name: string; unitPrice: number })[];
+  total: number;
+  createdAt: string;
+};
 export type State = {
   csrf: string;
   guest: Guest;
@@ -61,6 +69,8 @@ export type State = {
   registrations: Registration[];
   favorites: string[];
   choices: Record<string, { items: ChoiceItem[]; total: number }>;
+  menuSets: (MenuSet & { total: number })[];
+  orders: DemoOrder[];
   messages: {
     id: string;
     sender: "guest" | "demo";
