@@ -152,10 +152,10 @@ export function Notice({
 }) {
   return (
     <div
-      className={"notice " + kind + " " + className}
+      className={"notice " + kind + (retry ? " has-retry " : " ") + className}
       role={kind === "error" ? "alert" : "status"}
     >
-      {children}
+      <div className="notice-copy">{children}</div>
       {retry && (
         <Button variant="text" onClick={retry}>
           Повторить

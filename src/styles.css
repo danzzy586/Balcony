@@ -377,6 +377,23 @@ textarea::placeholder {
   min-height: 44px;
   padding: 8px;
 }
+.notice.has-retry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 16px;
+  text-align: center;
+}
+.notice.has-retry .notice-copy {
+  width: 100%;
+}
+.notice.has-retry .button {
+  width: auto;
+  margin: 0;
+  padding: 8px 12px;
+}
 .bottom-nav {
   position: absolute;
   left: 16px;
